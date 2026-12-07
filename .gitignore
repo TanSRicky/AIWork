@@ -1,0 +1,12 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+secrets/
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Common
+node_modules/
+.DS_Store
