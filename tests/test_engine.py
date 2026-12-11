@@ -45,13 +45,13 @@ class Examples(unittest.TestCase):
     def test_03_ocr_double_clicks_the_word(self):
         harness.SCREEN_TEXT["words"] = [("The", 100, 50), ("BANANA", 300, 50)]
         calls, result = harness.run(self.app, ex("03 OCR - find and click a word.json"))
-        self.assertEqual(calls[-3:], [("move", 320, 55), ("doubleClick",), ("write", "APPLE")])
+        self.assertEqual(calls[-3:], [("move", 320, 55), ("doubleClick",), ("write", "APPLE ")])
         self.assertEqual(result, "Sequence completed successfully!")
 
     def test_03_ocr_word_missing_stops_with_step_number(self):
         calls, result = harness.run(self.app, ex("03 OCR - find and click a word.json"))
         self.assertEqual(result, "Failed at step 8.")
-        self.assertNotIn(("write", "APPLE"), calls)
+        self.assertNotIn(("write", "APPLE "), calls)
 
     def test_04_if_runs_only_matching_block(self):
         harness.SCREEN_TEXT["string"] = "Untitled - Notepad\nStatus: READY\n"
@@ -71,6 +71,35 @@ class Examples(unittest.TestCase):
         self.assertEqual(calls, [("hotkey", "win", "r"), ("write", "notepad"), ("press", "enter"),
                                  ("hotkey", "ctrl", "a")])
         self.assertEqual(result, "Sequence completed successfully!")
+
+class Tesseract(unittest.TestCase):
+    def setUp(self):
+        self.app = harness.make_engine(mod, EX)
+        mod.pytesseract.pytesseract.tesseract_cmd = "tesseract"
+
+    def test_ocr_macro_stops_with_clear_message_when_tesseract_missing(self):
+        with mock.patch.object(mod, "find_tesseract", lambda: False):
+            calls, result = harness.run(self.app, ex("03 OCR - find and click a word.json"))
+        self.assertEqual(calls, [])          # nothing runs half-way
+        self.assertIn("Step 8", result); self.assertIn("Tesseract OCR wasn't found", result)
+
+    def test_macro_without_ocr_runs_without_tesseract(self):
+        with mock.patch.object(mod, "find_tesseract", lambda: False):
+            _, result = harness.run(self.app, ex("01 Hello Notepad.json"))
+        self.assertEqual(result, "Sequence completed successfully!")
+
+    def test_finds_tesseract_in_program_files_when_not_on_path(self):
+        exe = os.path.join(r"C:\Program Files", "Tesseract-OCR", "tesseract.exe")
+        with mock.patch.dict(os.environ, {"ProgramFiles": r"C:\Program Files"}), \
+             mock.patch.object(mod.shutil, "which", lambda cmd: None), \
+             mock.patch.object(mod.os.path, "isfile", lambda p: p == exe):
+            self.assertTrue(mod.real_find_tesseract())
+        self.assertEqual(mod.pytesseract.pytesseract.tesseract_cmd, exe)
+
+    def test_reports_missing_tesseract(self):
+        with mock.patch.object(mod.shutil, "which", lambda cmd: None), \
+             mock.patch.object(mod.os.path, "isfile", lambda p: False):
+            self.assertFalse(mod.real_find_tesseract())
 
 class EngineFixes(unittest.TestCase):
     def setUp(self):

@@ -43,7 +43,7 @@
     },
     {
         "type": "kb_type",
-        "target": "APPLE",
-        "displayName": "Replace the selection"
+        "target": "APPLE ",
+        "displayName": "Replace the word and its trailing space"
     }
 ]

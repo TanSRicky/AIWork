@@ -9,11 +9,31 @@ import os
 import json
 import re
 import copy
+import shutil
 from PIL import Image, ImageTk
 
 
-# NOTE: If on Windows, update this path to your Tesseract installation
-# pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+# Tesseract is found on PATH or in its usual Windows install folders (see
+# find_tesseract). If yours is somewhere else, set its full path here:
+# pytesseract.pytesseract.tesseract_cmd = r'D:\Tools\Tesseract-OCR\tesseract.exe'
+
+OCR_STEP_TYPES = ('text', 'bulk_text', 'if_text')
+
+def find_tesseract():
+    """Return True if Tesseract can be run, pointing pytesseract at it when it
+    is installed but not on PATH (the Windows installer doesn't add it)."""
+    cmd = pytesseract.pytesseract.tesseract_cmd
+    if os.path.isfile(cmd) or shutil.which(cmd):
+        return True
+    folders = [os.environ.get("ProgramFiles", r"C:\Program Files"),
+               os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+               os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs")]
+    for folder in folders:
+        exe = os.path.join(folder, "Tesseract-OCR", "tesseract.exe")
+        if os.path.isfile(exe):
+            pytesseract.pytesseract.tesseract_cmd = exe
+            return True
+    return False
 
 # Paths are resolved from this file's folder, so the app works from any
 # machine and any current working directory.
@@ -342,7 +362,7 @@ class MacroRecorderApp:
         filename = self.img_listbox.get(selected[0])
         filepath = os.path.join(self.workspace_dir, filename)
 
-        if messagebox.askyesno("Confirm Delete", f"Delete '{filename}' from hard drive?"):
+        if messagebox.askyesno("Confirm Delete", f"Delete '{filename}' from hard drive?", parent=self.root):
             try:
                 os.remove(filepath)
                 self.refresh_file_list()
@@ -456,7 +476,7 @@ class MacroRecorderApp:
         return path if os.path.isabs(path) else os.path.join(self.workspace_dir, path)
 
     def change_workspace(self):
-        new_dir = filedialog.askdirectory(title="Select Workspace Folder", initialdir=self.workspace_dir)
+        new_dir = filedialog.askdirectory(title="Select Workspace Folder", initialdir=self.workspace_dir, parent=self.root)
         if new_dir:
             self.workspace_dir = new_dir
             self.lbl_workspace.config(text=self.workspace_dir)
@@ -503,7 +523,7 @@ class MacroRecorderApp:
     def save_sequence(self):
         if not self.sequence: return
         filepath = filedialog.asksaveasfilename(initialdir=self.workspace_dir, defaultextension=".json",
-                                                filetypes=[("JSON files", "*.json")])
+                                                filetypes=[("JSON files", "*.json")], parent=self.root)
         if filepath:
             with open(filepath, 'w') as f: json.dump(self.sequence, f, indent=4)
             self.refresh_file_list()
@@ -552,7 +572,7 @@ class MacroRecorderApp:
         selected = self.steps_listbox.curselection()
         if not selected: return
         name = self.steps_listbox.get(selected[0])
-        if messagebox.askyesno("Confirm Delete", f"Delete '{name}' from library?"):
+        if messagebox.askyesno("Confirm Delete", f"Delete '{name}' from library?", parent=self.root):
             self.saved_steps.pop(name, None)
             self.save_steps_library()
             self.refresh_saved_steps_ui()
@@ -584,7 +604,7 @@ class MacroRecorderApp:
         index = selected[0]
         current_name = self.sequence[index].get("displayName", "")
         new_name = simpledialog.askstring("Edit Step Name", "Enter a display name for this step:",
-                                          initialvalue=current_name)
+                                          initialvalue=current_name, parent=self.root)
         if new_name is not None:
             if new_name.strip() == "":
                 self.sequence[index].pop("displayName", None)
@@ -599,7 +619,7 @@ class MacroRecorderApp:
         act = copy.deepcopy(self.sequence[index])
         current_name = act.get("displayName", f"Saved Step")
         lib_name = simpledialog.askstring("Save to Library", "Enter a name for this reusable step:",
-                                          initialvalue=current_name)
+                                          initialvalue=current_name, parent=self.root)
         if lib_name:
             act["displayName"] = lib_name.strip()
             self.saved_steps[lib_name.strip()] = act
@@ -760,7 +780,7 @@ class MacroRecorderApp:
 
     def browse_image(self):
         filepath = filedialog.askopenfilename(initialdir=self.workspace_dir,
-                                              filetypes=(("Images", "*.png *.jpg"), ("All", "*.*")))
+                                              filetypes=(("Images", "*.png *.jpg"), ("All", "*.*")), parent=self.root)
         if filepath: self.image_path.set(filepath)
 
     def add_image_action(self):
@@ -792,7 +812,7 @@ class MacroRecorderApp:
             self.sequence.append(act)
             self.update_listbox()
         except ValueError:
-            messagebox.showerror("Error", "Coordinates must be numbers.")
+            messagebox.showerror("Error", "Coordinates must be numbers.", parent=self.root)
 
     def add_kb_type(self):
         text = self.kb_type_entry.get()
@@ -831,14 +851,14 @@ class MacroRecorderApp:
             self.sequence.append(act)
             self.update_listbox()
         except:
-            messagebox.showerror("Error", "Loop count must be a number.")
+            messagebox.showerror("Error", "Loop count must be a number.", parent=self.root)
 
     def add_wait(self):
         try:
             seconds = float(self.wait_seconds.get())
             if seconds < 0: raise ValueError
         except ValueError:
-            messagebox.showerror("Error", "Wait time must be a number of seconds, 0 or more.")
+            messagebox.showerror("Error", "Wait time must be a number of seconds, 0 or more.", parent=self.root)
             return
         act = {"type": "wait", "seconds": seconds}
         name = self.get_step_name()
@@ -948,6 +968,11 @@ class MacroRecorderApp:
         return 0
 
     def run_sequence_thread(self):
+        ocr_steps = [i for i, a in enumerate(self.sequence) if a['type'] in OCR_STEP_TYPES]
+        if ocr_steps and not find_tesseract():
+            self.end_execution(f"Step {ocr_steps[0] + 1} reads the screen, but Tesseract OCR wasn't found. "
+                               "Install it, or set tesseract_cmd at the top of Screen.py.", "red")
+            return
         time.sleep(1.0)
         pc = 0
         loop_iterations = {}

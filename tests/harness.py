@@ -43,7 +43,7 @@ def install_fakes():
     sys.modules["pyautogui"] = pag
 
     tess = types.ModuleType("pytesseract")
-    tess.pytesseract = types.SimpleNamespace(tesseract_cmd=None)
+    tess.pytesseract = types.SimpleNamespace(tesseract_cmd="tesseract")
     tess.Output = types.SimpleNamespace(DICT="dict")
     def image_to_data(img, output_type=None):
         # Real OCR reports positions in the pixels of the image it was given,
@@ -65,6 +65,8 @@ def load_app(screen_path):
     spec = importlib.util.spec_from_file_location("Screen", screen_path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    # Pretend Tesseract is installed; tests of the real search use real_find_tesseract.
+    mod.real_find_tesseract, mod.find_tesseract = mod.find_tesseract, lambda: True
     return mod
 
 def make_engine(mod, workspace):
