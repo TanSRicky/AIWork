@@ -8,6 +8,13 @@ calls = []          # every mouse/keyboard action, in order
 SCREEN_TEXT = {"words": [], "string": ""}   # what fake OCR "sees"
 FOUND_IMAGES = set()                         # image paths fake matching "finds"
 
+class FakeShot:
+    """Stands in for a PIL screenshot; remembers how much it was enlarged."""
+    def __init__(self, scale=1, width=1920, height=1080):
+        self.scale, self.width, self.height = scale, width, height
+    def resize(self, size, resample=None):
+        return FakeShot(self.scale * size[0] // self.width, *size)
+
 def install_fakes():
     tk = types.ModuleType("tkinter")
     for name in ["ttk", "filedialog", "messagebox", "simpledialog"]:
@@ -23,7 +30,7 @@ def install_fakes():
     pag.write = lambda text, interval=0: calls.append(("write", text))
     pag.press = lambda key: calls.append(("press", key))
     pag.hotkey = lambda *keys: calls.append(("hotkey",) + keys)
-    pag.screenshot = lambda region=None: ("screenshot", region)
+    pag.screenshot = lambda region=None: FakeShot()
     def locate_center(path, confidence=None, region=None):
         calls.append(("locate", path))
         return types.SimpleNamespace(x=10, y=20) if path in FOUND_IMAGES else None
@@ -39,10 +46,12 @@ def install_fakes():
     tess.pytesseract = types.SimpleNamespace(tesseract_cmd=None)
     tess.Output = types.SimpleNamespace(DICT="dict")
     def image_to_data(img, output_type=None):
-        words = SCREEN_TEXT["words"]
+        # Real OCR reports positions in the pixels of the image it was given,
+        # so an enlarged screenshot gives enlarged positions.
+        words, k = SCREEN_TEXT["words"], img.scale
         return {"text": [w for w, *_ in words], "conf": [95] * len(words),
-                "left": [x for _, x, _ in words], "top": [y for *_, y in words],
-                "width": [40] * len(words), "height": [10] * len(words)}
+                "left": [x * k for _, x, _ in words], "top": [y * k for *_, y in words],
+                "width": [40 * k] * len(words), "height": [10 * k] * len(words)}
     tess.image_to_data = image_to_data
     tess.image_to_string = lambda img: SCREEN_TEXT["string"]
     sys.modules["pytesseract"] = tess

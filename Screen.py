@@ -20,6 +20,9 @@ from PIL import Image, ImageTk
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_NAME = "macro_config.json"
 DEFAULT_WORKSPACE = "workspace_dir"
+# Tesseract misses small UI text (such as Notepad's 11pt font) in a
+# full-size screenshot, so OCR runs on a copy enlarged by this factor.
+OCR_SCALE = 2
 
 class MacroRecorderApp:
     def __init__(self, root):
@@ -973,8 +976,7 @@ class MacroRecorderApp:
                         pass
                 else:
                     try:
-                        screenshot = pyautogui.screenshot()
-                        ocr_text = pytesseract.image_to_string(screenshot)
+                        ocr_text = pytesseract.image_to_string(self._ocr_screenshot())
                         condition_met = act['target'].lower() in ocr_text.lower()
                     except:
                         pass
@@ -1020,15 +1022,21 @@ class MacroRecorderApp:
         elif action_type == "Double Click":
             pyautogui.doubleClick()
 
+    def _ocr_screenshot(self, region=None):
+        """Screenshot (of region, if given) enlarged by OCR_SCALE for Tesseract.
+        Divide OCR coordinates by OCR_SCALE to get back to screen pixels."""
+        shot = pyautogui.screenshot(region=region) if region else pyautogui.screenshot()
+        return shot.resize((shot.width * OCR_SCALE, shot.height * OCR_SCALE), Image.LANCZOS)
+
     def _execute_text(self, act):
         try:
             reg = act.get('region')
-            screenshot = pyautogui.screenshot(region=reg) if reg else pyautogui.screenshot()
+            screenshot = self._ocr_screenshot(reg)
             offset_x, offset_y = (reg[0], reg[1]) if reg else (0, 0)
             ocr_data = pytesseract.image_to_data(screenshot, output_type=Output.DICT)
             for i in range(len(ocr_data['text'])):
                 if act['target'].lower() == ocr_data['text'][i].strip().lower() and int(ocr_data['conf'][i]) > 50:
-                    x, y, w, h = ocr_data['left'][i], ocr_data['top'][i], ocr_data['width'][i], ocr_data['height'][i]
+                    x, y, w, h = (ocr_data[k][i] / OCR_SCALE for k in ('left', 'top', 'width', 'height'))
                     self.perform_mouse_action(offset_x + x + (w / 2), offset_y + y + (h / 2), act['action'])
                     return True
             return False
@@ -1056,13 +1064,13 @@ class MacroRecorderApp:
     def _execute_bulk_text(self, act):
         try:
             reg = act.get('region')
-            screenshot = pyautogui.screenshot(region=reg) if reg else pyautogui.screenshot()
+            screenshot = self._ocr_screenshot(reg)
             offset_x, offset_y = (reg[0], reg[1]) if reg else (0, 0)
             ocr_data = pytesseract.image_to_data(screenshot, output_type=Output.DICT)
             clicks = 0
             for i in range(len(ocr_data['text'])):
                 if act['target'].lower() == ocr_data['text'][i].strip().lower() and int(ocr_data['conf'][i]) > 50:
-                    x, y, w, h = ocr_data['left'][i], ocr_data['top'][i], ocr_data['width'][i], ocr_data['height'][i]
+                    x, y, w, h = (ocr_data[k][i] / OCR_SCALE for k in ('left', 'top', 'width', 'height'))
                     self.perform_mouse_action(offset_x + x + (w / 2), offset_y + y + (h / 2), act['action'])
                     time.sleep(0.2)
                     clicks += 1
