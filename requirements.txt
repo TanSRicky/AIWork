@@ -1,0 +1,9 @@
+# Screen.py and prototypes/Coord.py (also need the Tesseract OCR program installed separately:
+# https://github.com/tesseract-ocr/tesseract)
+pyautogui
+pytesseract
+Pillow
+opencv-python  # image matching: pyautogui needs it for the confidence= setting
+
+# asus-driver-scraper.py (needs Google Chrome installed)
+selenium>=4.6

@@ -1,0 +1,29 @@
+{
+    "Open Run dialog": {
+        "type": "kb_hotkey",
+        "mod": "win",
+        "target": "r",
+        "displayName": "Open Run dialog"
+    },
+    "Type notepad": {
+        "type": "kb_type",
+        "target": "notepad",
+        "displayName": "Type notepad"
+    },
+    "Press Enter": {
+        "type": "kb_press",
+        "target": "enter",
+        "displayName": "Press Enter"
+    },
+    "Wait 2 seconds": {
+        "type": "wait",
+        "seconds": 2,
+        "displayName": "Wait 2 seconds"
+    },
+    "Select all": {
+        "type": "kb_hotkey",
+        "mod": "ctrl",
+        "target": "a",
+        "displayName": "Select all"
+    }
+}

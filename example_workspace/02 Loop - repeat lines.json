@@ -1,0 +1,48 @@
+[
+    {
+        "type": "kb_hotkey",
+        "mod": "win",
+        "target": "r",
+        "displayName": "Open Run dialog"
+    },
+    {
+        "type": "wait",
+        "seconds": 1,
+        "displayName": "Wait for Run dialog"
+    },
+    {
+        "type": "kb_type",
+        "target": "notepad",
+        "displayName": "Type notepad"
+    },
+    {
+        "type": "kb_press",
+        "target": "enter",
+        "displayName": "Launch"
+    },
+    {
+        "type": "wait",
+        "seconds": 2,
+        "displayName": "Wait for Notepad"
+    },
+    {
+        "type": "loop_start",
+        "count": 5
+    },
+    {
+        "type": "kb_type",
+        "target": "This line was typed by a loop."
+    },
+    {
+        "type": "kb_press",
+        "target": "enter"
+    },
+    {
+        "type": "end_loop"
+    },
+    {
+        "type": "kb_type",
+        "target": "Done: 5 lines.",
+        "displayName": "Finish"
+    }
+]
