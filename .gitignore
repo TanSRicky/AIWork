@@ -10,3 +10,16 @@ secrets/
 # Common
 node_modules/
 .DS_Store
+
+# Claude Code conversation exports (/export), e.g. 2026-12-06-173757-read-env.txt
+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-*.txt
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
